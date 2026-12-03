@@ -1,0 +1,6 @@
+Wavix-Bot/
+├── package.json
+├── tsconfig.json
+├── .gitignore
+└── src/
+    └── index.ts
