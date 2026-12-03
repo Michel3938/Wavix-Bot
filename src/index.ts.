@@ -1,0 +1,50 @@
+
+import makeWASocket, {
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  useMultiFileAuthState
+} from '@whiskeysockets/baileys';
+
+import pino from 'pino';
+import qrcode from 'qrcode-terminal';
+
+async function iniciarWavix(): Promise<void> {
+  const { state, saveCreds } =
+    await useMultiFileAuthState('sessao');
+
+  const { version } = await fetchLatestBaileysVersion();
+
+  const sock = makeWASocket({
+    version,
+    auth: state,
+    logger: pino({ level: 'silent' }),
+    printQRInTerminal: false,
+    browser: ['Wavix Bot', 'Chrome', '1.0.0']
+  });
+
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+    if (qr) {
+      console.log('Escaneie o QR Code para conectar o Wavix:');
+      qrcode.generate(qr, { small: true });
+    }
+
+    if (connection === 'open') {
+      console.log('WAVIX CONECTADO COM SUCESSO!');
+    }
+
+    if (connection === 'close') {
+      const statusCode = (lastDisconnect?.error as any)?.output?.statusCode;
+
+      if (statusCode !== DisconnectReason.loggedOut) {
+        console.log('Reconectando o Wavix...');
+        void iniciarWavix();
+      } else {
+        console.log('Sessão encerrada. Será necessário conectar novamente.');
+      }
+    }
+  });
+}
+
+iniciarWavix().catch(console.error);
